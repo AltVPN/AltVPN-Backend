@@ -17,7 +17,12 @@ label{color:#bdc3cf;font-size:14px;flex:1 1 140px;min-width:0}label input{displa
 small{color:#a7afbd}#search{flex:auto}#edit{color:white;background:#242833}
 </style></head>
 <body><header><h1><b>alt</b> VPN · Управление</h1><a href="/">На сайт</a><button id="exit" hidden>Выйти</button></header>
-<script>if(location.hostname.endsWith('.github.io')) location.replace('https://alt-vpn-orders.dru-es.chatgpt.site/admin')</script>
+<script>
+if (location.hostname.endsWith('.github.io') || ['alt-vpn.shop','www.alt-vpn.shop'].includes(location.hostname)) {
+ document.body.hidden=true;
+ location.replace('https://alt-vpn-orders.dru-es.chatgpt.site/admin');
+}
+</script>
 <form id="login"><label>Пароль администратора<input id="pass" type="password" autocomplete="current-password" required></label><button>Войти</button></form>
 <p id="msg" role="status"></p>
 <main hidden><nav><button>Заказы</button><button>Пользователи</button><button>Промокоды</button></nav>
@@ -41,6 +46,7 @@ for(const s of statuses)$('#filter').add(new Option(s,s))
 function message(s){$('#msg').textContent=s}
 async function request(path,data){
  const r=await fetch('/api/'+path,{method:data?'POST':'GET',headers:{'X-Password':password,'Content-Type':'application/json'},body:JSON.stringify(data),cache:'no-store'})
+ if(!r.headers.get('content-type')?.includes('application/json')&&!path.startsWith('receipt/'))throw Error('Сервер заказов не ответил. Откройте админку на alt-vpn-orders.dru-es.chatgpt.site/admin')
  if(!r.ok)throw Error((await r.json()).error||'Ошибка запроса')
  return path.startsWith('receipt/')?r.blob():r.json()
 }
