@@ -77,7 +77,8 @@ header,.hero h1,.hero p{animation:rise .7s backwards}
 <p>Дополнительное устройство: 65 ₽</p>
 <div class="row"><button id="minus" aria-label="Убрать устройство">−</button><b id="count" aria-live="polite"></b><button id="plus" aria-label="Добавить устройство">+</button></div>
 <p><input id="email" type="email" maxlength="100" autocomplete="email" placeholder="Ваша почта" aria-label="Ваша почта" style="width:100%;max-width:340px"></p>
-<p style="font-size:13px;margin-bottom:16px"><label><input id="agree" type="checkbox"> Согласен на обработку почты для оформления заказа</label></p>
+<p style="margin-top:12px"><input id="phone" type="tel" maxlength="20" autocomplete="tel" placeholder="Номер телефона" aria-label="Номер телефона" style="width:100%;max-width:340px"></p>
+<p style="font-size:13px;margin-bottom:16px"><label><input id="agree" type="checkbox"> Согласен на обработку почты и телефона для оформления заказа</label></p>
 <button class="k" id="buy"></button>
 <p id="err" role="alert" style="color:#ff9b9b;margin-top:16px"></p>
 </div>
@@ -88,7 +89,7 @@ header,.hero h1,.hero p{animation:rise .7s backwards}
 </section>
 <div id="pay" class="order" hidden>
 <div class="row"><button id="byreq">🏦 Оплата по реквизитам</button><button disabled>СБП (недоступно)</button></div>
-<div id="req" hidden><p id="reqtext"></p><a class="btn" id="paid" target="_blank" rel="noopener">✅ Я оплатил</a></div>
+<div id="req" hidden><p id="reqtext"></p><button id="paid">✅ Я оплатил</button><p id="wait" role="status" style="margin-top:20px"></p></div>
 </div>
 <section id="support" class="order">
 <h2>Поддержка в Telegram</h2>
@@ -104,6 +105,7 @@ header,.hero h1,.hero p{animation:rise .7s backwards}
 </main>
 <footer>© 2027 alt VPN · <a id="adm" href="/admin" style="color:inherit">Вход для администратора</a></footer>
 <script>
+const staticPages = location.hostname.endsWith(".github.io");
 const $ = s => document.querySelector(s);
 const PLANS = [["1 месяц",150,"3 устройства"],["3 месяца",400,"≈ 133 ₽ в месяц"],["6 месяцев",700,"≈ 117 ₽ в месяц"],["1 год",1200,"100 ₽ в месяц"],["Безлимит",9500,"Без продления по месяцам"]];
 let sel = 2, extra = 0, promo = false, order;
@@ -119,29 +121,56 @@ PLANS.forEach(([name, price, note], i) => {
 function update() {
   document.querySelectorAll(".plan").forEach((b, i) => b.setAttribute("aria-pressed", i === sel));
   $("#count").textContent = devices();
-  $("#buy").textContent = "Оплатить " + (PLANS[sel][1] + extra * 65) + " ₽";
+  $("#buy").textContent = (staticPages ? "В Telegram · " : "Оплатить ") + (PLANS[sel][1] + extra * 65) + " ₽";
   $("#pay").hidden = true;
 }
 $("#plus").onclick = () => { extra = Math.min(extra + 1, 20); update(); };
 $("#minus").onclick = () => { extra = Math.max(extra - 1, 0); update(); };
 const choose = (title, total, sum, id) => {
   order = {title, id, sum: sum || total + "," + String(1 + Math.floor(Math.random() * 99)).padStart(2, "0")};
-  $("#req").hidden = true; $("#pay").hidden = false; $("#pay").scrollIntoView({block: "center"});
+  $("#req").hidden = true; $("#pay").hidden = false; $("#wait").textContent = ""; $("#paid").disabled = false; $("#pay").scrollIntoView({block: "center"});
 };
 $("#buy").onclick = async () => {
-  const email = $("#email").value.trim();
-  if (!email || !$("#email").checkValidity() || !$("#agree").checked) { $("#err").textContent = "Введите почту и поставьте галочку."; return; }
+  const email = $("#email").value.trim(), phone = $("#phone").value.trim(), digits = phone.replace(/\D/g, "").length;
+  if (!email || !$("#email").checkValidity() || !$("#agree").checked || digits < 10 || digits > 15 || !/^\+?[\d\s()-]+$/.test(phone)) { $("#err").textContent = "Введите почту, номер телефона и поставьте галочку."; return; }
   $("#err").textContent = ""; $("#buy").disabled = true;
   try {
-    const r = await fetch("/api/order", {method: "POST", body: JSON.stringify({email, plan: sel, extra, promo})});
+    const r = await fetch("/api/order", {method: "POST", body: JSON.stringify({email, phone, plan: sel, extra, promo})});
     if (!r.ok) throw new Error();
     const o = await r.json();
     choose(`Тариф: «${PLANS[sel][0]} · ${devices()}»`, 0, o.sum, o.id);
-  } catch { $("#err").textContent = "Не удалось отправить заявку. Напишите в Telegram: @Super_Timurus"; }
+  } catch { choose(`Тариф: «${PLANS[sel][0]} · ${devices()}»`, PLANS[sel][1] + extra * 65); }
   $("#buy").disabled = false;
 };
-$("#tipform").onsubmit = e => { e.preventDefault(); choose("Чаевые", +$("#tip").value); };
-$("#paid").onclick = () => { if (order.id) fetch("/api/paid", {method: "POST", body: JSON.stringify({id: order.id}), keepalive: true}); };
+$("#tipform").onsubmit = async e => {
+  e.preventDefault();
+  const phone = $("#phone").value.trim(), digits = phone.replace(/\D/g, "").length;
+  if (!$("#email").value.trim() || !$("#email").checkValidity() || !$("#agree").checked || !/^\+?[\d\s()-]+$/.test(phone) || digits < 10 || digits > 15) {
+    $("#pay").hidden = true;
+    $("#err").textContent = "Введите почту, номер телефона и поставьте галочку.";
+    $("#email").scrollIntoView({block: "center"});
+    return;
+  }
+  $("#err").textContent = "";
+  try {
+    const r = await fetch("/api/order", {method: "POST", body: JSON.stringify({email: $("#email").value.trim(), phone, tip: +$("#tip").value})});
+    if (!r.ok) throw new Error();
+    const o = await r.json();
+    choose("Чаевые", 0, o.sum, o.id);
+  } catch { choose("Чаевые", +$("#tip").value); }
+};
+$("#paid").onclick = async () => {
+  if (!order.id) { $("#wait").textContent = "Заявка не сохранилась. Напишите @Super_Timurus в Telegram и пришлите чек."; return; }
+  $("#paid").disabled = true;
+  try {
+    const r = await fetch("/api/paid", {method: "POST", body: JSON.stringify({id: order.id})});
+    if (!r.ok) throw new Error();
+    $("#wait").textContent = "⏳ Ожидайте, с вами свяжутся.";
+  } catch {
+    $("#paid").disabled = false;
+    $("#wait").textContent = "Не удалось отправить. Нажмите ещё раз или напишите @Super_Timurus.";
+  }
+};
 $("#byreq").onclick = () => {
   $("#reqtext").textContent = `🏦 Перевод по реквизитам
 
@@ -152,12 +181,20 @@ $("#byreq").onclick = () => {
 Реквизиты:
 ${"__PAYMENT_DETAILS__"}
 
-После перевода нажмите «✅ Я оплатил» и пришлите скриншот или чек 👇`;
-  $("#paid").href = "https://t.me/Super_Timurus?text=" + encodeURIComponent(`Я оплатил. ${order.title}, сумма: ${order.sum} ₽. Прикладываю чек.`);
+После перевода нажмите «✅ Я оплатил» 👇`;
   $("#req").hidden = false;
 };
 $("#key").onclick = e => { const on = e.currentTarget.getAttribute("aria-pressed") !== "true"; e.currentTarget.setAttribute("aria-pressed", on); $("#state").textContent = on ? "Демо: VPN включён" : "Демо: VPN выключен"; };
 update();
+if (staticPages) {
+  document.querySelectorAll('#email,#phone,#agree,#tips,#adm').forEach(el => {
+    (el.closest('p') || el).hidden = true;
+  });
+  const note = document.createElement('p');
+  note.textContent = 'Оформление подписки — в Telegram. Выберите тот же тариф в боте. Дополнительные устройства можно согласовать с поддержкой.';
+  $("#buy").after(note);
+  $("#buy").onclick = () => { location.href = "https://t.me/alt_vpn_tg_bot"; };
+}
 $("#adm").onclick = e => {
   if (location.protocol.startsWith("http") && !/usercontent\.com$/.test(location.hostname)) return;
   e.preventDefault();
