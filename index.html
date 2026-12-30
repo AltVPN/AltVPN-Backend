@@ -145,7 +145,7 @@ nav .btn{font-size:14px;padding:12px 16px}
 </section>
 <section>
 <h2>Вопросы</h2>
-<details><summary>Как получить доступ?</summary><p>Выберите срок, оформите заказ и добавьте его номер в сообщение к переводу. Прикрепите чек на странице заказа и дождитесь проверки.</p></details>
+<details><summary>Как получить доступ?</summary><p>Выберите срок, оформите заказ и добавьте его номер в сообщение к переводу. Прикрепите чек и оставьте вкладку открытой. Когда администратор подтвердит оплату, в разделе «Моя подписка» появится новая ссылка. Сохраните её в течение 24 часов. При продлении и докупке используйте прежнюю ссылку.</p></details>
 <details><summary>Как подключиться?</summary><p>Установите приложение из инструкции, вставьте ключ и нажмите «Подключить».</p></details>
 <details><summary>Что, если не работает?</summary><p>Напишите в поддержку и укажите устройство и текст ошибки.</p></details>
 </section>
@@ -192,7 +192,7 @@ function update() {
   $("#err").textContent=""
   $("#list").hidden=addon
   $("#sub").setAttribute("aria-pressed",!addon);$("#more").setAttribute("aria-pressed",addon)
-  $("#modehint").textContent=addon?"Для действующей подписки укажите тот же ник или ID. Срок не изменится.":"3 устройства включены в каждый тариф."
+  $("#modehint").textContent=addon?"Для действующей подписки укажите тот же ник или ID. Срок не изменится.":"Новая подписка включает 3 устройства и 100 ГБ на весь срок. Тариф «Безлимит» выдаётся вручную."
   $("#count").textContent=(addon?"+":"")+(addon?extra:3+extra)
   const base=(addon?0:PLANS[sel][1])+extra*65+gb()*40
   $("#preview").textContent=discount?"Скидка "+discount+"% · до скидки "+base+" ₽":promo()?(pages?"Проверим код на странице оформления":"Нажмите «Применить» для проверки"):""
@@ -285,7 +285,7 @@ if(pages){
   location.assign(checkout+"/?"+new URLSearchParams({plan,extra,gb})+"#"+new URLSearchParams({cart:telegram,promo}))
  };
  $("#tipform").onsubmit=e=>{e.preventDefault();location.assign(checkout+"/?tip="+encodeURIComponent($("#tip").value)+"#tips")};
- const hint=document.createElement("p");hint.style="margin-top:22px;color:var(--mute);font-size:14px";hint.textContent="На следующей странице вы получите номер заказа и сможете прикрепить чек.";$("#buy").after(hint)
+ const hint=document.createElement("p");hint.style="margin-top:22px;color:var(--mute);font-size:14px";hint.textContent="На следующей странице прикрепите чек. Не закрывайте вкладку до подтверждения оплаты.";$("#buy").after(hint)
 }else if(query.has("tip")){
  $("#tip").value=query.get("tip")
 }
