@@ -1,91 +1,133 @@
-<!doctype html>
-<html lang="ru">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title>alt VPN: заявки</title>
+<!doctype html><html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>alt VPN · Управление</title>
 <style>
-:root{color-scheme:dark}
-body{margin:0 auto;max-width:720px;padding:20px;background:#0a0b0e;color:#f6f7f9;font:16px/1.5 Arial,sans-serif}
-input,select,button{font:inherit;padding:12px;border-radius:12px;border:1px solid #383c47;background:#1b1c21;color:#f6f7f9}
-button{background:#7ef2bb;color:#0a0b0e;font-weight:700;border:0}
-article{background:#1b1c21;border-radius:18px;padding:16px;margin:12px 0;overflow-wrap:anywhere}
-article p{margin:4px 0 10px;color:#aeb1ba}
-article select{width:100%;background:#0a0b0e}
-#actions{margin-bottom:12px}#find{width:min(70%,330px);margin-right:8px}article button{margin:8px 0 16px}article h2{color:#7ef2bb;font-size:20px;margin:0 0 8px}*{box-sizing:border-box}button{cursor:pointer}input,select{max-width:100%}#login button{margin-top:8px}</style>
-</head>
-<body>
-<p><a href="/" style="color:#7ef2bb">← На сайт</a></p>
-<h1>Заявки alt VPN</h1>
-<form id="login"><input id="pw" type="password" required placeholder="Пароль" autocomplete="current-password"> <button>Войти</button></form>
-<p id="note" role="status"></p>
-<div id="actions" hidden><input id="find" placeholder="Номер заказа или телефон" aria-label="Поиск"><button id="logout">Выйти</button></div>
-<select id="filter" hidden aria-label="Фильтр по статусу"></select>
-<div id="list"></div>
+:root{color-scheme:dark;--mint:#7cfab4}*{box-sizing:border-box}[hidden]{display:none!important}
+body{max-width:1100px;margin:auto;padding:clamp(12px,4vw,36px);background:#0a0b0e;color:#f5f6fa;font:16px/1.5 system-ui}
+header,nav,form,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.row{justify-content:space-between}h1{font-size:24px}b,a{color:var(--mint)}h1 b{display:inline-block;background:white;color:black;border-radius:10px;padding:0 9px 3px;box-shadow:0 4px var(--mint)}
+input,select,button{max-width:100%;min-width:0;font:inherit;border:1px solid #363943;color:inherit;padding:11px 14px;border-radius:12px;background:#1a1d24}
+button{cursor:pointer;font-weight:650}button:hover,input:focus{border-color:var(--mint)}button.active,form button,.save{color:black;background:var(--mint)}
+nav{margin:18px 0}nav button{flex:auto}
+article,form{background:#12141a;border:1px solid #272930;border-radius:20px;padding:18px;overflow-wrap:anywhere}
+article p{margin:8px 0;color:#bdc3cf}form{align-items:flex-end;margin-bottom:16px}
+label{color:#bdc3cf;font-size:14px;flex:1 1 140px;min-width:0}label input{display:block;width:100%;font-size:16px;margin-top:6px}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:14px;margin:12px 0}
+#login{max-width:480px;margin:12vh auto}#msg{color:#ffcb98;position:sticky;top:6px;background:#0a0b0e;z-index:2}
+small{color:#a7afbd}#search{flex:auto}#edit{color:white;background:#242833}
+</style></head>
+<body><header><h1><b>alt</b> VPN · Управление</h1><a href="/">На сайт</a><button id="exit" hidden>Выйти</button></header>
+<script>if(location.hostname.endsWith('.github.io')) location.replace('https://alt-vpn-orders.dru-es.chatgpt.site/admin')</script>
+<form id="login"><label>Пароль администратора<input id="pass" type="password" autocomplete="current-password" required></label><button>Войти</button></form>
+<p id="msg" role="status"></p>
+<main hidden><nav><button>Заказы</button><button>Пользователи</button><button>Промокоды</button></nav>
+<form id="users" hidden>
+<label>Telegram<input name="telegram" required placeholder="@ник или ID" maxlength="33"></label>
+<label>Действует по<input type="date" name="until"></label>
+<label>Трафик, ГБ<input name="gb" type="number" min="0" max="10000000" value="0" required></label>
+<label>Устройства<input name="devices" type="number" min="1" max="100000" value="3" required></label>
+<button>Добавить</button><button id="edit" type="reset" hidden>Отмена</button></form>
+<form id="promos" hidden><label>Промокод<input name="code" placeholder="SUMMER" pattern="[A-Za-z0-9_\-]{2,32}" required></label>
+<label>Скидка, %<input type="number" name="percent" min="1" max="99" required></label>
+<label>Действует по<input name="until" type="date"></label><button>Сохранить и включить</button></form>
+<p id="hint"></p>
+<div class="row"><input type="search" placeholder="Поиск по Telegram, номеру, коду…" id="search" aria-label="Поиск">
+<select id="filter" aria-label="Фильтр"><option>Все заказы</option><option>Доп. трафик</option><option>Доп. устройства</option></select><button id="refresh">Обновить</button></div>
+<p id="count"></p><div id="cards"></div></main>
 <script>
-const $ = s => document.querySelector(s);
-const STATUSES = ["Новая", "Чек получен", "Оплачено", "Ключ выдан", "Отклонено"];
-let password = "", rows = [], timer;
-const el = (tag, text) => Object.assign(document.createElement(tag), {textContent: text ?? ""});
-["Все", ...STATUSES].forEach(s => $("#filter").append(el("option", s)));
-async function call(url, body) {
-  const r = await fetch(url, {method: body ? "POST" : "GET", headers: {"X-Password": password}, body: body && JSON.stringify(body)});
-  const data = await r.json();
-  if (!r.ok) throw new Error(data.error);
-  return data;
+const $=s=>document.querySelector(s),statuses=['Новая','Чек получен','Оплачено','Ключ выдан','Отклонено'],paths=['orders','users','promos']
+let password='',tab=0,rows=[],editing=null,seq=0
+for(const s of statuses)$('#filter').add(new Option(s,s))
+function message(s){$('#msg').textContent=s}
+async function request(path,data){
+ const r=await fetch('/api/'+path,{method:data?'POST':'GET',headers:{'X-Password':password,'Content-Type':'application/json'},body:JSON.stringify(data),cache:'no-store'})
+ if(!r.ok)throw Error((await r.json()).error||'Ошибка запроса')
+ return path.startsWith('receipt/')?r.blob():r.json()
 }
-function show() {
-  const f = $("#filter").value;
-  const q=$("#find").value.replace(/\D/g,"");
-  const list = rows.filter(r => (f==="Все" || r.status===f) && (!q || String(r.number).includes(q) || (r.phone||"").replace(/\D/g,"").includes(q)));
-  $("#note").textContent = "Заявок: " + list.length;
-  $("#list").replaceChildren(...list.map(r => {
-    const card = document.createElement("article"), sel = document.createElement("select");
-    STATUSES.forEach(s => sel.append(el("option", s)));
-    sel.value = r.status;
-    sel.onchange = async () => {
-      try { await call("/api/status", {id: r.id, status: sel.value}); r.status = sel.value; show(); }
-      catch (e) { sel.value = r.status; $("#note").textContent = e.message; }
-    };
-    card.append(el("h2","Заказ №"+(r.number||"—")+" · "+r.status));
-    if(r.receipt){
-      const btn=el("button","Скачать чек · "+r.receipt.toUpperCase());
-      btn.onclick=async()=>{
-        try{
-          const res=await fetch("/api/receipt/"+encodeURIComponent(r.id),{headers:{"X-Password":password}});
-          if(!res.ok)throw Error();
-          const a=document.createElement("a");
-          const url=URL.createObjectURL(await res.blob());
-          a.href=url;a.download="receipt-"+r.number+"."+r.receipt;
-          document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-        }catch{$("#note").textContent="Не удалось скачать чек. Проверьте вход."}
-      };
-      card.append(btn)
-    }else card.append(el("p","Чек пока не прикреплён"));
-    card.append(el("b", r.email), el("div", "Телефон: " + (r.phone || "не указан")), el("p", `${r.plan}${r.devices ? ", устройств: " + r.devices : ""}, ${r.sum} ₽, ${new Date(r.time * 1000).toLocaleString("ru-RU")}`), sel);
-    return card;
-  }));
-}
-let loading=false;
-function logout(){
- clearInterval(timer);password="";rows=[];$("#pw").value="";$("#list").replaceChildren();
- $("#login").hidden=false;$("#filter").hidden=$("#actions").hidden=true;$("#note").textContent="";
-}
+async function run(fn){message('');try{await fn()}catch(e){message(e.message)}}
 async function refresh(){
- if(loading||!password||document.activeElement.tagName==="SELECT")return;
- loading=true;
- const current=password;
- try{
-   const next=await call("/api/orders");
-   if(password!==current)return;
-   rows=next;$("#login").hidden=true;$("#filter").hidden=$("#actions").hidden=false;show()
- }catch(e){logout();$("#note").textContent=e.message}
- finally{loading=false}
+ const ticket=++seq,list=await request(paths[tab])
+ if(ticket!==seq)return
+ rows=list;render()
 }
-$("#filter").onchange=show;$("#find").oninput=show;$("#logout").onclick=logout;
-$("#login").onsubmit=async e=>{
- e.preventDefault();if(loading)return;password=$("#pw").value;$("#pw").value="";
- await refresh();if(password)timer=setInterval(refresh,15000)
-};
+$('#login').onsubmit=e=>{e.preventDefault();run(async()=>{
+ password=Array.from(new TextEncoder().encode($('#pass').value),v=>String.fromCharCode(v)).join('')
+ await refresh();$('#pass').value='';$('#login').hidden=true;$('main').hidden=$('#exit').hidden=false
+})}
+$('#exit').onclick=()=>location.reload()
+$('#refresh').onclick=()=>run(refresh)
+function openTab(i){
+ tab=i;rows=[];$('#cards').replaceChildren();$('#count').textContent='';$('#search').value='';$('#filter').selectedIndex=0
+ document.querySelectorAll('nav button').forEach((el,k)=>el.classList.toggle('active',k===i))
+ $('#users').hidden=i!==1;$('#promos').hidden=i!==2;$('#filter').hidden=i!==0
+ $('#hint').textContent=['При выдаче проверьте Telegram. Повторная выдача не меняет баланс. Смена статуса не отменяет начисление.','Без даты подписка бессрочна. Для докупки используйте тот же ник или ID.','Скидка на всю корзину. Без даты код бессрочный. Сохранение заменяет условия одноимённого кода. Срок по Екатеринбургу.'][i]
+ if(password)run(refresh)
+}
+document.querySelectorAll('nav button').forEach((el,k)=>el.onclick=()=>openTab(k))
+openTab(0)
+function el(parent,tag,text){
+ const node=document.createElement(tag);node.textContent=text??'';parent.append(node);return node
+}
+function action(parent,label,fn){
+ const b=el(parent,'button',label)
+ b.onclick=()=>run(async()=>{b.disabled=true;try{await fn()}finally{b.disabled=false}})
+ return b
+}
+async function save(path,data){
+ await request(path,data);await refresh();message('Сохранено')
+}
+function render(){
+ const q=$('#search').value.trim().toLowerCase(),f=$('#filter').selectedIndex,box=$('#cards')
+ box.replaceChildren()
+ const list=rows.filter(r=>Object.values(r).join(' ').toLowerCase().includes(q)&&(!f|| (f===1?r.gb>0:f===2?r.extra>0:r.status===statuses[f-3])))
+ $('#count').textContent='Показано '+list.length+' из '+rows.length
+ for(const r of list){
+  const c=el(box,'article'),h=el(c,'div');h.className='row'
+  const until=r.until?'По '+r.until.split('-').reverse().join('.'):'Бессрочно'
+  if(tab===1){
+   el(h,'b',r.telegram);el(h,'small',until);el(c,'p',r.gb+' ГБ · устройств '+r.devices)
+   action(c,'Изменить',()=>{
+    const form=$('#users');editing=r
+    for(const k of ['telegram','gb','devices','until'])form.elements[k].value=r[k]
+    form.elements.telegram.readOnly=true;form.querySelector('button').textContent='Сохранить';$('#edit').hidden=false;form.scrollIntoView({block:'center'})
+   })
+  }else if(tab===2){
+   el(h,'b',r.code+' · −'+r.percent+'%');el(h,'small',until)
+   el(c,'p',!r.enabled?'Отключён':r.until&&r.until<new Date(Date.now()+18000000).toISOString().slice(0,10)?'Истёк':'Активен')
+   action(c,r.enabled?'Отключить':'Включить',()=>save('promos',{...r,enabled:1-r.enabled}))
+  }else{
+   el(h,'b','№ '+r.number+' · '+r.sum+' ₽');el(h,'small',new Date(r.time*1000).toLocaleString('ru'))
+   el(c,'strong',r.telegram||'Telegram не указан')
+   el(c,'p',r.plan+' · +'+(r.gb||0)+' ГБ · доп. устройств '+(r.extra||0)+(r.promo?' · '+r.promo:''))
+   el(c,'p',r.phone+' · '+r.email)
+   if(r.issued)el(c,'p','✓ Начислено')
+   if(r.receipt)action(c,'Скачать чек',async()=>{
+    const a=document.createElement('a');a.href=URL.createObjectURL(await request('receipt/'+r.id));a.download=r.number+'.'+r.receipt;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+   })
+   const controls=el(c,'div');controls.className='row';controls.style.marginTop='12px'
+   const select=el(controls,'select');select.ariaLabel='Статус '+r.number
+   for(const s of statuses)select.add(new Option(s,s,false,r.status===s))
+   select.onchange=()=>select.dataset.dirty='1'
+   action(controls,'Сохранить',async()=>{
+    let telegram=r.telegram
+    if(!telegram&&select.value===statuses[3]&&r.plan!=='Чаевые'&&!r.issued){
+     telegram=prompt('Ник или ID Telegram для выдачи');if(!telegram)return
+    }
+    await save('status',{id:r.id,status:select.value,telegram})
+   }).className='save'
+  }
+ }
+}
+$('#search').oninput=$('#filter').onchange=render
+$('#users').onreset=()=>{editing=null;$('#users').elements.telegram.readOnly=false;$('#edit').hidden=true;$('#users button').textContent='Добавить'}
+for(const path of paths.slice(1)){
+ const form=$('#'+path)
+ form.onsubmit=e=>{e.preventDefault();run(async()=>{
+  const d=Object.fromEntries(new FormData(form))
+  if(path==='users')Object.assign(d,{gb:+d.gb,devices:+d.devices,edit:editing})
+  else Object.assign(d,{percent:+d.percent,enabled:1})
+  await save(path,d);form.reset()
+ })}
+}
+setInterval(()=>{if(!$('main').hidden&&!tab&&!document.hidden&&!$('#cards [data-dirty]')&&!$('#cards').contains(document.activeElement))refresh().catch(e=>message(e.message))},15000)
 </script></body></html>
