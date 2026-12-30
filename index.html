@@ -156,7 +156,7 @@ nav .btn{font-size:14px;padding:12px 16px}
 const $ = s => document.querySelector(s);
 const PLANS = [["1 месяц",150,"3 устройства"],["3 месяца",400,"≈ 133 ₽ в месяц"],["6 месяцев",700,"≈ 117 ₽ в месяц"],["1 год",1200,"100 ₽ в месяц"],["Безлимит",9500,"Без продления по месяцам"]];
 const query=new URLSearchParams(location.search);
-const pages=location.hostname.endsWith(".github.io");
+const pages=location.hostname.endsWith('.github.io') || ['alt-vpn.shop','www.alt-vpn.shop'].includes(location.hostname);
 const checkout="https://alt-vpn-orders.dru-es.chatgpt.site";
 let sel=2,extra=0,order,discount=0,addon=false;
 const gb=()=>Number($("#gb").value),tg=()=>$("#telegram").value.trim(),promo=()=>$("#promo").value.trim().toUpperCase()
