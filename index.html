@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>alt VPN</title>
-<meta name="claude:search" content="Лендинг сервиса alt VPN с тарифами, дополнительными устройствами, оплатой по реквизитам и поддержкой в Telegram. Тёмный фон, крупные белые клавиши с мятной гранью.">
+<meta name="description" content="Лендинг сервиса alt VPN с тарифами, дополнительными устройствами, оплатой по реквизитам и поддержкой в Telegram. Тёмный фон, крупные белые клавиши с мятной гранью.">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;800&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0a0b0e;--key:#f2f3f7;--ink:#0a0b0e;--mint:#7cfab4;--text:#f2f3f7;--mute:#9a9da8;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -64,6 +64,28 @@ header,.hero h1,.hero p{animation:rise .7s backwards}
 #file{border:1px dashed #7cfab4}
 #adm{color:var(--mint);display:inline-block;padding:12px}
 #pay{scroll-margin:20px}button:disabled{opacity:.6;cursor:default}
+
+body{background:radial-gradient(ellipse 540px 430px at 50% 310px,#13312c55,transparent),var(--bg)}
+nav .btn{font-size:14px;padding:12px 16px}
+#plans h2{text-align:center}
+#list{gap:14px;grid-template-columns:repeat(5,1fr)}
+.plan{padding:18px 12px;border-radius:20px}.plan b{font-size:26px;margin:6px 0}.plan span{font-size:13px}
+#config{max-width:620px;margin:40px auto 0;border-radius:26px;background:#111319;border:1px solid #252932;padding:clamp(16px,4vw,32px)}
+#config input:not([type=checkbox]){width:100%;max-width:none!important;min-width:0}
+#config .line,.modes{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#config .line{padding:14px 0;text-align:left;border-bottom:1px solid #282c33}
+.line small,#modehint,#preview{display:block;color:var(--mute);font-size:14px}
+#modehint{text-align:center;margin:15px auto 24px}
+.line button,.modes button,#apply{background:#242730;color:white;padding:10px 14px;box-shadow:none;border-radius:12px}
+.modes{max-width:480px;margin:auto;background:#181b22;border-radius:16px;padding:5px}
+.modes button{flex:1;background:transparent}.modes button[aria-pressed=true],#apply{color:black;background:var(--mint)}
+.step{display:flex;align-items:center;gap:4px}
+#config .step input[type=number],#count{width:68px;display:inline-block;text-align:center;padding:9px 3px;appearance:textfield}
+#gb::-webkit-inner-spin-button{appearance:none}
+#config label.field{text-align:left;display:block;margin:16px 0 6px;font-size:14px}
+#preview{color:var(--mint);margin:10px 0}
+#buy{width:100%;margin-top:16px}
+@media(max-width:740px){#list{grid-template-columns:repeat(2,1fr)}.plan:last-child{grid-column:span 2}.plan:last-child b{display:inline;margin-left:10px}.plan:last-child span:first-child{display:inline}#config .line{flex-wrap:wrap;font-size:14px}nav{gap:8px}nav .btn{padding:10px;font-size:13px}header{gap:8px}.modes button{font-size:14px;padding:10px}}
 </style>
 </head>
 <body>
@@ -82,14 +104,23 @@ header,.hero h1,.hero p{animation:rise .7s backwards}
 <div><h3>Ваши устройства</h3><p>Телефон, планшет и компьютер с одним аккаунтом.</p></div>
 </section>
 <section id="plans">
-<h2>Выберите срок</h2>
+<h2>Соберите свой тариф</h2>
+<div class="modes"><button id="sub">Подписка</button><button id="more">Докупить</button></div>
+<p id="modehint"></p>
 <div class="grid" id="list"></div>
-<div class="order">
-<p>Дополнительное устройство: 65 ₽</p>
-<div class="row"><button id="minus" aria-label="Убрать устройство">−</button><b id="count" aria-live="polite"></b><button id="plus" aria-label="Добавить устройство">+</button></div>
+<div class="order" id="config">
+<div class="line"><div><strong>Устройства</strong><small>+65 ₽ за каждое</small></div>
+<div class="step"><button id="minus" aria-label="Убрать устройство">−</button><b id="count" aria-live="polite"></b><button id="plus" aria-label="Добавить устройство">+</button></div></div>
+<div class="line"><div><strong>Доп. трафик</strong><small>40 ₽ за 1 ГБ</small></div>
+<div class="step"><button id="less" aria-label="Убрать гигабайт">−</button><input id="gb" type="number" min="0" max="10000" inputmode="numeric" value="0" aria-label="Дополнительные гигабайты"><button id="add" aria-label="Добавить гигабайт">+</button></div></div>
+<label class="field" for="telegram">Telegram · ник или ID</label>
+<input id="telegram" maxlength="33" placeholder="@username или 123456789" autocapitalize="off" spellcheck="false">
+<label class="field" for="promo">Промокод · если есть</label>
+<div style="display:flex;gap:8px"><input id="promo" placeholder="Введите код" maxlength="32" autocomplete="off"><button id="apply">Применить</button></div>
+<p id="preview" role="status"></p>
 <p><input id="email" type="email" maxlength="100" autocomplete="email" placeholder="Ваша почта" aria-label="Ваша почта" style="width:100%;max-width:340px"></p>
 <p style="margin-top:12px"><input id="phone" type="tel" maxlength="20" autocomplete="tel" placeholder="Номер телефона" aria-label="Номер телефона" style="width:100%;max-width:340px"></p>
-<p style="font-size:13px;margin-bottom:16px"><label><input id="agree" type="checkbox"> Согласен на обработку почты, телефона и чека для оформления заказа и проверки оплаты</label></p>
+<p style="font-size:13px;margin-bottom:16px"><label><input id="agree" type="checkbox"> Согласен на обработку Telegram, почты, телефона и чека для оформления заказа и проверки оплаты</label></p>
 <button class="k" id="buy"></button>
 <p id="err" role="alert" style="color:#ff9b9b;margin-top:16px"></p>
 </div>
@@ -101,7 +132,7 @@ header,.hero h1,.hero p{animation:rise .7s backwards}
 <div id="pay" class="order" hidden>
 <div class="payment">
 <h2>Оплата заказа</h2><p id="description"></p><h3 id="total"></h3>
-<p>Переведите точную сумму с копейками по реквизитам</p><p id="bank"></p>
+<p>Переведите точную сумму по реквизитам</p><p id="bank"></p>
 <p>В поле «Сообщение получателю» укажите номер заказа</p>
 <div class="row"><strong id="number"></strong><button id="copy">Скопировать</button></div>
 <label for="file">Прикрепите чек · PDF, JPG или PNG до 5 МБ</label>
@@ -127,10 +158,25 @@ const PLANS = [["1 месяц",150,"3 устройства"],["3 месяца",4
 const query=new URLSearchParams(location.search);
 const pages=location.hostname.endsWith(".github.io");
 const checkout="https://alt-vpn-orders.dru-es.chatgpt.site";
-let sel=2,extra=0,order;
+let sel=2,extra=0,order,discount=0,addon=false;
+const gb=()=>Number($("#gb").value),tg=()=>$("#telegram").value.trim(),promo=()=>$("#promo").value.trim().toUpperCase()
+const basket=()=>({plan:addon?-1:sel,extra,gb:gb(),telegram:tg(),promo:promo()})
+const valid=()=>{
+ if(!/^(?:[1-9]\d{0,15}|@?[a-z][a-z0-9_]{3,31})$/i.test(tg()))return "Введите ник Telegram или числовой ID."
+ if(!$("#gb").checkValidity()||$("#gb").value==="")return "Укажите от 0 до 10 000 целых ГБ."
+ if(addon&&!gb()&&!extra)return "Выберите трафик или устройства."
+ return ""
+}
+if(!pages&&location.hash.startsWith("#cart=")){
+ const params=new URLSearchParams(location.hash.slice(1))
+ $("#telegram").value=(params.get("cart")||"").slice(0,33)
+ $("#promo").value=(params.get("promo")||"").slice(0,32)
+ history.replaceState(null,"",location.pathname+location.search+"#plans")
+}
 if(!pages&&query.has("plan")){
+ addon=query.get("plan")==="-1";$("#gb").value=query.get("gb")||"0";
  const plan=Number(query.get("plan")),n=Number(query.get("extra"));
- if(Number.isInteger(plan)&&PLANS[plan]&&Number.isInteger(n)&&n>=0&&n<=20){sel=plan;extra=n}
+ if(Number.isInteger(plan)&&(addon||PLANS[plan])&&Number.isInteger(n)&&n>=0&&n<=20){if(!addon)sel=plan;extra=n}
 }
 const devices = () => { const n = 3 + extra, d = n % 10, h = n % 100;
   return n + (d === 1 && h !== 11 ? " устройство" : d > 1 && d < 5 && (h < 12 || h > 14) ? " устройства" : " устройств"); };
@@ -143,10 +189,35 @@ PLANS.forEach(([name, price, note], i) => {
 });
 function update() {
   document.querySelectorAll(".plan").forEach((b, i) => b.setAttribute("aria-pressed", i === sel));
-  $("#count").textContent = devices();
-  $("#buy").textContent = "Оформить · " + (PLANS[sel][1] + extra * 65) + " ₽";
-  resetPayment();
+  $("#err").textContent=""
+  $("#list").hidden=addon
+  $("#sub").setAttribute("aria-pressed",!addon);$("#more").setAttribute("aria-pressed",addon)
+  $("#modehint").textContent=addon?"Для действующей подписки укажите тот же ник или ID. Срок не изменится.":"3 устройства включены в каждый тариф."
+  $("#count").textContent=(addon?"+":"")+(addon?extra:3+extra)
+  const base=(addon?0:PLANS[sel][1])+extra*65+gb()*40
+  $("#preview").textContent=discount?"Скидка "+discount+"% · до скидки "+base+" ₽":promo()?(pages?"Проверим код на странице оформления":"Нажмите «Применить» для проверки"):""
+  $("#buy").textContent=(pages?"Продолжить":"Оформить")+" · "+Math.round(base*(100-discount)/100)+" ₽"
+  resetPayment()
 }
+$("#sub").onclick=()=>{addon=false;update()}
+$("#more").onclick=()=>{addon=true;update()}
+$("#less").onclick=()=>{$("#gb").stepDown();update()}
+$("#add").onclick=()=>{$("#gb").stepUp();update()}
+$("#gb").oninput=update
+$("#telegram").oninput=()=>{resetPayment();$("#err").textContent=""}
+$("#promo").oninput=()=>{discount=0;update()}
+async function quote(){
+ if(!promo())return $("#preview").textContent="Введите промокод"
+ lock(true)
+ try{
+  const res=await fetch("/api/quote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(basket())})
+  const d=await res.json()
+  if(!res.ok)throw Error(d.error)
+  discount=d.percent;update()
+ }catch(e){discount=0;update();$("#preview").textContent=e.message}
+ finally{lock(false)}
+}
+$("#apply").onclick=quote
 $("#plus").onclick = () => { extra = Math.min(extra + 1, 20); update(); };
 $("#minus").onclick = () => { extra = Math.max(extra - 1, 0); update(); };
 function resetPayment(){
@@ -155,10 +226,12 @@ function resetPayment(){
 let busy=false;
 function lock(value){
  busy=value;
- document.querySelectorAll(".plan,#plus,#minus,#buy,#email,#phone,#agree,#tip,#tipform button").forEach(el=>el.disabled=value);
+ document.querySelectorAll(".plan,#config button,#config input,.modes button,#buy,#email,#phone,#agree,#tip,#tipform button").forEach(el=>el.disabled=value);
 }
 async function createOrder(tip){
  if(busy)return;
+ if(!tip&&valid())return $("#err").textContent=valid()
+ if(!tip&&promo()&&!discount){await quote();if(!discount)return}
  resetPayment();
  const email=$("#email").value.trim(), phone=$("#phone").value.trim(), digits=phone.replace(/\D/g,"").length;
  if(!email||!$("#email").checkValidity()||!$("#agree").checked||digits<10||digits>15||!/^\+?[\d\s()-]+$/.test(phone)){
@@ -166,14 +239,14 @@ async function createOrder(tip){
  }
  lock(true);$("#err").textContent="Создаём заказ…";
  try {
-  const r=await fetch("/api/order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,phone,plan:sel,extra,tip})});
-  if(!r.ok)throw Error();
+  const r=await fetch("/api/order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,phone,tip,...(tip?{plan:0,extra:0}:basket())})});
   const o=await r.json();
+  if(!r.ok)return $("#err").textContent=o.error||"Проверьте заказ";
   if(!o.id||!o.number||!o.sum||!o.details)throw Error();
   order=o;
   $("#number").textContent=o.number;
   $("#total").textContent=o.sum+" ₽";
-  $("#description").textContent=(tip?"Чаевые":PLANS[sel][0]+" · "+devices())+" · "+phone;
+  $("#description").textContent=(tip?"Чаевые":(addon?"Докупка · устройств +"+extra:PLANS[sel][0]+" · "+devices())+" · +"+gb()+" ГБ · "+tg()+(promo()?" · "+promo():""))+" · "+phone;
   $("#bank").textContent=o.details;
   $("#err").textContent="";$("#copy").textContent="Скопировать";$("#paid").disabled=false;$("#file").disabled=false;
   $("#pay").hidden=false;$("#pay").scrollIntoView({block:"start"});
@@ -205,12 +278,21 @@ $("#key").onclick = e => { const on = e.currentTarget.getAttribute("aria-pressed
 if(pages){
  for(const id of ["#email","#phone","#agree"])$(id).closest("p").hidden=true;
  $("#adm").href=checkout+"/admin";
- $("#buy").onclick=()=>location.assign(checkout+"/?plan="+sel+"&extra="+extra+"#plans");
+ $("#apply").textContent="Проверить"
+ $("#buy").onclick=$("#apply").onclick=()=>{
+  if(valid())return $("#err").textContent=valid()
+  const {plan,extra,gb,telegram,promo}=basket()
+  location.assign(checkout+"/?"+new URLSearchParams({plan,extra,gb})+"#"+new URLSearchParams({cart:telegram,promo}))
+ };
  $("#tipform").onsubmit=e=>{e.preventDefault();location.assign(checkout+"/?tip="+encodeURIComponent($("#tip").value)+"#tips")};
  const hint=document.createElement("p");hint.style="margin-top:22px;color:var(--mute);font-size:14px";hint.textContent="На следующей странице вы получите номер заказа и сможете прикрепить чек.";$("#buy").after(hint)
 }else if(query.has("tip")){
  $("#tip").value=query.get("tip")
 }
 update();
+if(!pages&&query.has("plan")){
+ if(promo())quote()
+ requestAnimationFrame(()=>$("#config").scrollIntoView({block:"start",behavior:"instant"}))
+}
 </script>
 </body></html>
