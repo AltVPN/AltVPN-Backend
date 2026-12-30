@@ -82,7 +82,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def new_order(self, d):
         email = str(d["email"]).strip()
-        plan, extra = int(d["plan"]), int(d["extra"])
+        phone = str(d["phone"]).strip()
+        if len(phone) > 20 or not re.fullmatch(r"\+?[0-9 ()-]+", phone) or not 10 <= len(re.sub(r"[^0-9]", "", phone)) <= 15:
+            raise ValueError
+        tip = int(d.get("tip") or 0)
+        plan, extra = (0, 0) if tip else (int(d["plan"]), int(d["extra"]))
         if len(email) > 100 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
             raise ValueError
         if not (0 <= plan < len(PLANS) and 0 <= extra <= 20):
@@ -91,14 +95,19 @@ class Handler(BaseHTTPRequestHandler):
         if d.get("promo") and time.time() < PROMO_END:
             price = int(price * 0.85 + 0.5)
         total = price + extra * 65
+        devices = 3 + extra
+        if tip:
+            if not 1 <= tip <= 1000000:
+                raise ValueError
+            name, total, devices = "Чаевые", tip, 0
         with LOCK:
             rows = load()
             if len(rows) >= 5000:
                 return self.reply(503, {"error": "Список заявок заполнен"})
             used = {r["sum"] for r in rows if r["status"] in STATUSES[:2]}
             free = [s for s in (f"{total},{k:02d}" for k in range(1, 100)) if s not in used]
-            row = {"id": secrets.token_urlsafe(12), "time": int(time.time()), "email": email,
-                   "plan": name, "devices": 3 + extra, "sum": random.choice(free or [f"{total},99"]),
+            row = {"id": secrets.token_urlsafe(12), "time": int(time.time()), "email": email, "phone": phone,
+                   "plan": name, "devices": devices, "sum": random.choice(free or [f"{total},99"]),
                    "status": "Новая"}
             save(rows + [row])
         self.reply(200, {"id": row["id"], "sum": row["sum"]})
