@@ -13,18 +13,19 @@ button{background:#7ef2bb;color:#0a0b0e;font-weight:700;border:0}
 article{background:#1b1c21;border-radius:18px;padding:16px;margin:12px 0;overflow-wrap:anywhere}
 article p{margin:4px 0 10px;color:#aeb1ba}
 article select{width:100%;background:#0a0b0e}
-</style>
+#actions{margin-bottom:12px}#find{width:min(70%,330px);margin-right:8px}article button{margin:8px 0 16px}article h2{color:#7ef2bb;font-size:20px;margin:0 0 8px}*{box-sizing:border-box}button{cursor:pointer}input,select{max-width:100%}#login button{margin-top:8px}</style>
 </head>
 <body>
 <p><a href="/" style="color:#7ef2bb">← На сайт</a></p>
 <h1>Заявки alt VPN</h1>
 <form id="login"><input id="pw" type="password" required placeholder="Пароль" autocomplete="current-password"> <button>Войти</button></form>
 <p id="note" role="status"></p>
+<div id="actions" hidden><input id="find" placeholder="Номер заказа или телефон" aria-label="Поиск"><button id="logout">Выйти</button></div>
 <select id="filter" hidden aria-label="Фильтр по статусу"></select>
 <div id="list"></div>
 <script>
 const $ = s => document.querySelector(s);
-const STATUSES = ["Новая", "Сообщил об оплате", "Оплачено", "Ключ выдан", "Отклонено"];
+const STATUSES = ["Новая", "Чек получен", "Оплачено", "Ключ выдан", "Отклонено"];
 let password = "", rows = [], timer;
 const el = (tag, text) => Object.assign(document.createElement(tag), {textContent: text ?? ""});
 ["Все", ...STATUSES].forEach(s => $("#filter").append(el("option", s)));
@@ -36,7 +37,8 @@ async function call(url, body) {
 }
 function show() {
   const f = $("#filter").value;
-  const list = rows.filter(r => f === "Все" || r.status === f);
+  const q=$("#find").value.replace(/\D/g,"");
+  const list = rows.filter(r => (f==="Все" || r.status===f) && (!q || String(r.number).includes(q) || (r.phone||"").replace(/\D/g,"").includes(q)));
   $("#note").textContent = "Заявок: " + list.length;
   $("#list").replaceChildren(...list.map(r => {
     const card = document.createElement("article"), sel = document.createElement("select");
@@ -46,21 +48,44 @@ function show() {
       try { await call("/api/status", {id: r.id, status: sel.value}); r.status = sel.value; show(); }
       catch (e) { sel.value = r.status; $("#note").textContent = e.message; }
     };
+    card.append(el("h2","Заказ №"+(r.number||"—")+" · "+r.status));
+    if(r.receipt){
+      const btn=el("button","Скачать чек · "+r.receipt.toUpperCase());
+      btn.onclick=async()=>{
+        try{
+          const res=await fetch("/api/receipt/"+encodeURIComponent(r.id),{headers:{"X-Password":password}});
+          if(!res.ok)throw Error();
+          const a=document.createElement("a");
+          const url=URL.createObjectURL(await res.blob());
+          a.href=url;a.download="receipt-"+r.number+"."+r.receipt;
+          document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+        }catch{$("#note").textContent="Не удалось скачать чек. Проверьте вход."}
+      };
+      card.append(btn)
+    }else card.append(el("p","Чек пока не прикреплён"));
     card.append(el("b", r.email), el("div", "Телефон: " + (r.phone || "не указан")), el("p", `${r.plan}${r.devices ? ", устройств: " + r.devices : ""}, ${r.sum} ₽, ${new Date(r.time * 1000).toLocaleString("ru-RU")}`), sel);
     return card;
   }));
 }
-async function refresh() {
-  if (!location.protocol.startsWith("http")) { $("#note").textContent = "Страница открыта как файл. Запустите server.py на сервере и откройте адрес сайта с /admin на конце."; return; }
-  if (document.activeElement.tagName === "SELECT") return;
-  try { rows = await call("/api/orders"); $("#login").hidden = true; $("#filter").hidden = false; show(); }
-  catch (e) { $("#note").textContent = e.message; }
+let loading=false;
+function logout(){
+ clearInterval(timer);password="";rows=[];$("#pw").value="";$("#list").replaceChildren();
+ $("#login").hidden=false;$("#filter").hidden=$("#actions").hidden=true;$("#note").textContent="";
 }
-$("#filter").onchange = show;
-$("#login").onsubmit = async e => {
-  e.preventDefault(); password = $("#pw").value;
-  await refresh(); clearInterval(timer); timer = setInterval(refresh, 15000);
+async function refresh(){
+ if(loading||!password||document.activeElement.tagName==="SELECT")return;
+ loading=true;
+ const current=password;
+ try{
+   const next=await call("/api/orders");
+   if(password!==current)return;
+   rows=next;$("#login").hidden=true;$("#filter").hidden=$("#actions").hidden=false;show()
+ }catch(e){logout();$("#note").textContent=e.message}
+ finally{loading=false}
+}
+$("#filter").onchange=show;$("#find").oninput=show;$("#logout").onclick=logout;
+$("#login").onsubmit=async e=>{
+ e.preventDefault();if(loading)return;password=$("#pw").value;$("#pw").value="";
+ await refresh();if(password)timer=setInterval(refresh,15000)
 };
-</script>
-</body>
-</html>
+</script></body></html>
