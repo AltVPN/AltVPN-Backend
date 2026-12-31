@@ -16,16 +16,11 @@ label{color:#bdc3cf;font-size:14px;flex:1 1 140px;min-width:0}label input{displa
 #login{max-width:480px;margin:12vh auto}#msg{color:#ffcb98;position:sticky;top:6px;background:#0a0b0e;z-index:2}
 small{color:#a7afbd}#search{flex:auto}#edit{color:white;background:#242833}
 </style></head>
-<body><header><h1><b>alt</b> VPN · Управление</h1><a href="/">На сайт</a><button id="exit" hidden>Выйти</button></header>
-<script>
-if (location.hostname.endsWith('.github.io') || ['alt-vpn.shop','www.alt-vpn.shop'].includes(location.hostname)) {
- document.body.hidden=true;
- location.replace('https://alt-vpn-orders.dru-es.chatgpt.site/admin');
-}
-</script>
+<body><header><h1><b>alt</b> VPN · Управление</h1><a href="https://alt-vpn.shop/">На сайт</a><button id="exit" hidden>Выйти</button></header>
+
 <form id="login"><label>Пароль администратора<input id="pass" type="password" autocomplete="current-password" required></label><button>Войти</button></form>
 <p id="msg" role="status"></p>
-<main hidden><nav><button>Заказы</button><button>Пользователи</button><button>Промокоды</button></nav>
+<main hidden><nav><button>Заказы</button><button>Пользователи</button><button>Промокоды</button><button>Клиенты H1</button></nav>
 <form id="users" hidden>
 <label>Telegram<input name="telegram" required placeholder="@ник или ID" maxlength="33"></label>
 <label>Действует по<input type="date" name="until"></label>
@@ -40,14 +35,23 @@ if (location.hostname.endsWith('.github.io') || ['alt-vpn.shop','www.alt-vpn.sho
 <select id="filter" aria-label="Фильтр"><option>Все заказы</option><option>Доп. трафик</option><option>Доп. устройства</option></select><button id="refresh">Обновить</button></div>
 <p id="count"></p><div id="cards"></div></main>
 <script>
-const $=s=>document.querySelector(s),statuses=['Новая','Чек получен','Оплачено','Ключ выдан','Отклонено'],paths=['orders','users','promos']
+const $=s=>document.querySelector(s),statuses=['Новая','Чек получен','Оплачено','Ключ выдан','Отклонено'],paths=['orders','users','promos','h1']
 let password='',tab=0,rows=[],editing=null,seq=0
 for(const s of statuses)$('#filter').add(new Option(s,s))
 function message(s){$('#msg').textContent=s}
+const apiRoot=['alt-vpn.shop','www.alt-vpn.shop'].includes(location.hostname)?'https://alt-vpn-orders.dru-es.chatgpt.site':''
+if(apiRoot){
+ fetch(apiRoot+'/api/admin-ready',{headers:{'Content-Type':'application/json'},credentials:'omit',redirect:'error'}).then(r=>r.json()).then(d=>{
+ if(!d.ready)throw Error()
+ if(!password)message('Связь с сервером установлена')
+ }).catch(()=>{if(!password)message('Не удалось подключиться к серверу. Проверьте соединение и обновите страницу.')})
+}
 async function request(path,data){
- const r=await fetch('/api/'+path,{method:data?'POST':'GET',headers:{'X-Password':password,'Content-Type':'application/json'},body:JSON.stringify(data),cache:'no-store'})
- if(!r.headers.get('content-type')?.includes('application/json')&&!path.startsWith('receipt/'))throw Error('Сервер заказов не ответил. Откройте админку на alt-vpn-orders.dru-es.chatgpt.site/admin')
- if(!r.ok)throw Error((await r.json()).error||'Ошибка запроса')
+ const r=await fetch(apiRoot+'/api/'+path,{credentials:'omit',redirect:'error',method:data?'POST':'GET',headers:{'X-Password':password,'Content-Type':'application/json'},body:JSON.stringify(data),cache:'no-store'})
+ if(!r.ok||!path.startsWith('receipt/')&&!r.headers.get('content-type')?.includes('application/json')){
+  const error=await r.json().catch(()=>({}))
+  throw Error(error.error||'Сервер не ответил. Обновите страницу.')
+ }
  return path.startsWith('receipt/')?r.blob():r.json()
 }
 async function run(fn){message('');try{await fn()}catch(e){message(e.message)}}
@@ -66,7 +70,7 @@ function openTab(i){
  tab=i;rows=[];$('#cards').replaceChildren();$('#count').textContent='';$('#search').value='';$('#filter').selectedIndex=0
  document.querySelectorAll('nav button').forEach((el,k)=>el.classList.toggle('active',k===i))
  $('#users').hidden=i!==1;$('#promos').hidden=i!==2;$('#filter').hidden=i!==0
- $('#hint').textContent=['При выдаче проверьте Telegram. Повторная выдача не меняет баланс. Смена статуса не отменяет начисление.','Без даты подписка бессрочна. Для докупки используйте тот же ник или ID.','Скидка на всю корзину. Без даты код бессрочный. Сохранение заменяет условия одноимённого кода. Срок по Екатеринбургу.'][i]
+ $('#hint').textContent=['Сверьте чек с поступлением в банке. Для продления и докупки сначала свяжите Telegram с клиентом во вкладке «Клиенты H1». Новая подписка включает 100 ГБ на весь срок.','Без даты подписка бессрочна. Для докупки используйте тот же ник или ID.','Скидка на всю корзину. Без даты код бессрочный. Сохранение заменяет условия одноимённого кода. Срок по Екатеринбургу.','Данные из панели H1. Обновление синхронизирует лимиты привязанных клиентов. 0 означает безлимит. Перед привязкой проверьте владельца через Telegram.'][i]
  if(password)run(refresh)
 }
 document.querySelectorAll('nav button').forEach((el,k)=>el.onclick=()=>openTab(k))
@@ -90,9 +94,19 @@ function render(){
  for(const r of list){
   const c=el(box,'article'),h=el(c,'div');h.className='row'
   const until=r.until?'По '+r.until.split('-').reverse().join('.'):'Бессрочно'
-  if(tab===1){
+  if(tab===3){
+   el(h,'b',r.name);el(h,'small',r.telegram||'Не привязан')
+   if(r.gb!=null)el(c,'p',r.used+' / '+(r.gb||'∞')+' ГБ · устройств '+(r.devices||'∞')+' · '+until)
+   if(!r.telegram)action(c,'Привязать Telegram',async()=>{
+    const telegram=prompt('Проверенный ник или ID владельца '+r.name)
+    if(!telegram||!confirm('Связать '+r.name+' с '+telegram+'? Лимиты на сайте заменятся данными H1.'))return
+    await save('bind',{name:r.name,telegram})
+   })
+   else if(!r.verified)el(c,'p','Проверьте соответствие клиента в H1')
+  }else if(tab===1){
    el(h,'b',r.telegram);el(h,'small',until);el(c,'p',r.gb+' ГБ · устройств '+r.devices)
-   action(c,'Изменить',()=>{
+   if(r.client)el(c,'small','H1 · '+r.client+' · лимиты из панели')
+   else action(c,'Изменить',()=>{
     const form=$('#users');editing=r
     for(const k of ['telegram','gb','devices','until'])form.elements[k].value=r[k]
     form.elements.telegram.readOnly=true;form.querySelector('button').textContent='Сохранить';$('#edit').hidden=false;form.scrollIntoView({block:'center'})
@@ -110,23 +124,35 @@ function render(){
    if(r.receipt)action(c,'Скачать чек',async()=>{
     const a=document.createElement('a');a.href=URL.createObjectURL(await request('receipt/'+r.id));a.download=r.number+'.'+r.receipt;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
    })
+   el(c,'p',r.status+(r.client?' · H1 '+r.client:''))
+   if(r.issued)continue
    const controls=el(c,'div');controls.className='row';controls.style.marginTop='12px'
-   const select=el(controls,'select');select.ariaLabel='Статус '+r.number
-   for(const s of statuses)select.add(new Option(s,s,false,r.status===s))
-   select.onchange=()=>select.dataset.dirty='1'
-   action(controls,'Сохранить',async()=>{
-    let telegram=r.telegram
-    if(!telegram&&select.value===statuses[3]&&r.plan!=='Чаевые'&&!r.issued){
-     telegram=prompt('Ник или ID Telegram для выдачи');if(!telegram)return
-    }
-    await save('status',{id:r.id,status:select.value,telegram})
-   }).className='save'
+   if(r.plan!=='Чаевые'&&r.receipt&&[statuses[1],statuses[2]].includes(r.status)){
+    const manual=r.plan==='Безлимит'
+    if(manual)el(c,'p','Оформите безлимит вручную в H1, передайте ключ и привяжите клиента.')
+    action(controls,manual?'Подтвердить ручную выдачу':r.pending?'Повторить проверку и выдачу':'Подтвердить оплату и выдать',async()=>{
+     const telegram=r.telegram||prompt('Укажите Telegram клиента')
+     if(!telegram)return
+     if(!r.client&&(manual||r.plan==='Докупка'))throw Error('Привяжите клиента во вкладке H1')
+     const target=r.client?'Изменить подписку '+r.client:'Создать нового клиента H1'
+     if(!confirm('Заказ №'+r.number+' · '+telegram+' · '+r.sum+' ₽. Подтверждаете поступление денег и личность получателя? '+(manual?'Ключ уже передан вручную?':target+'?')))return
+     message('Проверяем выдачу в H1…')
+     await save('status',{id:r.id,status:statuses[2],telegram,confirmed:true,client:r.client||'',manual})
+     message('Заказ №'+r.number+' выдан')
+    }).className='save'
+   }
+   if(!r.pending){
+    const select=el(controls,'select');select.ariaLabel='Статус '+r.number
+    for(const s of statuses)if(r.plan==='Чаевые'||![statuses[2],statuses[3]].includes(s))select.add(new Option(s,s,false,r.status===s))
+    select.onchange=()=>select.dataset.dirty='1'
+    action(controls,'Сохранить статус',()=>save('status',{id:r.id,status:select.value}))
+   }
   }
  }
 }
 $('#search').oninput=$('#filter').onchange=render
 $('#users').onreset=()=>{editing=null;$('#users').elements.telegram.readOnly=false;$('#edit').hidden=true;$('#users button').textContent='Добавить'}
-for(const path of paths.slice(1)){
+for(const path of paths.slice(1,3)){
  const form=$('#'+path)
  form.onsubmit=e=>{e.preventDefault();run(async()=>{
   const d=Object.fromEntries(new FormData(form))
@@ -137,3 +163,4 @@ for(const path of paths.slice(1)){
 }
 setInterval(()=>{if(!$('main').hidden&&!tab&&!document.hidden&&!$('#cards [data-dirty]')&&!$('#cards').contains(document.activeElement))refresh().catch(e=>message(e.message))},15000)
 </script></body></html>
+
