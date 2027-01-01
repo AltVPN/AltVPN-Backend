@@ -148,8 +148,9 @@ section:not(.hero){margin-top:100px}h2{font-size:clamp(34px,4vw,52px);margin-bot
 const $ = s => document.querySelector(s);
 const PLANS = [["1 месяц",150,"3 устройства"],["3 месяца",400,"≈ 133 ₽ в месяц"],["6 месяцев",700,"≈ 117 ₽ в месяц"],["1 год",1200,"100 ₽ в месяц"],["Безлимит",9500,"Без продления по месяцам"]];
 const query=new URLSearchParams(location.search);
-const pages=location.hostname.endsWith(".github.io")||["alt-vpn.shop","www.alt-vpn.shop"].includes(location.hostname);
-const checkout="https://alt-vpn-orders.dru-es.chatgpt.site";
+const storefront=location.hostname.endsWith(".github.io")||["alt-vpn.shop","www.alt-vpn.shop"].includes(location.hostname);
+const apiBase=storefront?"https://alt-vpn-orders.dru-es.chatgpt.site":"";
+const shopRequest=(path,options)=>fetch(apiBase+path,{...options,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
 let sel=2,extra=0,order,discount=0,addon=false;
 const gb=()=>Number($("#gb").value),tg=()=>$("#telegram").value.trim(),promo=()=>$("#promo").value.trim().toUpperCase()
 const basket=()=>({plan:addon?-1:sel,extra,gb:gb(),telegram:tg(),promo:promo()})
@@ -159,13 +160,13 @@ const valid=()=>{
  if(addon&&!gb()&&!extra)return "Выберите трафик или устройства."
  return ""
 }
-if(!pages&&location.hash.startsWith("#cart=")){
+if(location.hash.startsWith("#cart=")){
  const params=new URLSearchParams(location.hash.slice(1))
  $("#telegram").value=(params.get("cart")||"").slice(0,33)
  $("#promo").value=(params.get("promo")||"").slice(0,32)
  history.replaceState(null,"",location.pathname+location.search+"#plans")
 }
-if(!pages&&query.has("plan")){
+if(query.has("plan")){
  addon=query.get("plan")==="-1";$("#gb").value=query.get("gb")||"0";
  const plan=Number(query.get("plan")),n=Number(query.get("extra"));
  if(Number.isInteger(plan)&&(addon||PLANS[plan])&&Number.isInteger(n)&&n>=0&&n<=20){if(!addon)sel=plan;extra=n}
@@ -187,8 +188,8 @@ function update() {
   $("#modehint").textContent=addon?"Для действующей подписки укажите тот же ник или ID. Срок не изменится.":"3 устройства и 100 ГБ на весь срок. Бессрочный тариф выдаётся вручную."
   $("#count").textContent=(addon?"+":"")+(addon?extra:3+extra)
   const base=(addon?0:PLANS[sel][1])+extra*65+gb()*40
-  $("#preview").textContent=discount?"Скидка "+discount+"% · до скидки "+base+" ₽":promo()?(pages?"Проверим код на странице оформления":"Нажмите «Применить» для проверки"):""
-  $("#buy").textContent=(pages?"Продолжить":"Оформить")+" · "+Math.round(base*(100-discount)/100)+" ₽"
+  $("#preview").textContent=discount?"Скидка "+discount+"% · до скидки "+base+" ₽":promo()?"Нажмите «Применить» для проверки":""
+  $("#buy").textContent="Оформить"+" · "+Math.round(base*(100-discount)/100)+" ₽"
   resetPayment()
 }
 $("#sub").onclick=()=>{addon=false;update()}
@@ -202,7 +203,7 @@ async function quote(){
  if(!promo())return $("#preview").textContent="Введите промокод"
  lock(true)
  try{
-  const res=await fetch("/api/quote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(basket())})
+  const res=await shopRequest("/api/quote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(basket())})
   const d=await res.json()
   if(!res.ok)throw Error(d.error)
   discount=d.percent;update()
@@ -231,7 +232,7 @@ async function createOrder(){
  }
  lock(true);$("#err").textContent="Создаём заказ…";
  try {
-  const r=await fetch("/api/order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,phone,...basket()})});
+  const r=await shopRequest("/api/order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,phone,...basket()})});
   const o=await r.json();
   if(!r.ok)return $("#err").textContent=o.error||"Проверьте заказ";
   if(!o.id||!o.number||!o.sum||!o.details)throw Error();
@@ -258,7 +259,7 @@ $("#paid").onclick=async()=>{
  lock(true);$("#file").disabled=$("#paid").disabled=true;
  msg.textContent="Отправляем чек…";
  try{
-  const res=await fetch("/api/receipt",{method:"POST",headers:{"Content-Type":"application/octet-stream","X-Order-Token":order.id},body:file});
+  const res=await shopRequest("/api/receipt",{method:"POST",headers:{"Content-Type":"application/octet-stream","X-Order-Token":order.id},body:file});
   if(!res.ok)throw Error(res.status===409?"К этому заказу уже прикреплён чек.":res.status===415?"Файл не распознан. Выберите PDF, JPG или PNG.":"Чек не принят. Повторите отправку без повторного перевода.");
   if(!(await res.json()).ok)throw Error("Проверьте получение чека у поддержки.");
   remember(order.id);
@@ -278,7 +279,7 @@ async function track(){
  const id=deliveryToken
  if(!id)return
  try{
-  const res=await fetch('/api/delivery',{method:'POST',headers:{'X-Order-Token':id}})
+  const res=await shopRequest('/api/delivery',{method:'POST',headers:{'X-Order-Token':id}})
   const d=await res.json()
   if(id!==deliveryToken)return
   if(!res.ok)throw Error()
@@ -295,22 +296,11 @@ $("#forget").onclick=()=>{
  clearTimeout(timer);deliveryToken='';$("#keyurl").value='';$("#result").hidden=true
  try{sessionStorage.removeItem('alt-order')}catch{}
 }
-if(!pages)try{const id=sessionStorage.getItem('alt-order');if(id)remember(id)}catch{}
-if(!pages&&query.has("plan")) document.body.classList.add("checkout");
+try{const id=sessionStorage.getItem('alt-order');if(id)remember(id)}catch{}
+if(query.has("plan")) document.body.classList.add("checkout");
 $("#key").onclick = e => { const on = e.currentTarget.getAttribute("aria-pressed") !== "true"; e.currentTarget.setAttribute("aria-pressed", on); $("#state").textContent = on ? "Демо: VPN включён" : "Демо: VPN выключен"; };
-if(pages){
- for(const id of ["#email","#phone","#agree"])$(id).closest("p").hidden=true;
- $("#adm").href="https://alt-vpn.shop/admin.html";
- $("#apply").textContent="Проверить"
- $("#buy").onclick=$("#apply").onclick=()=>{
-  if(valid())return $("#err").textContent=valid()
-  const {plan,extra,gb,telegram,promo}=basket()
-  location.assign(checkout+"/?"+new URLSearchParams({plan,extra,gb})+"#"+new URLSearchParams({cart:telegram,promo}))
- };
- const hint=document.createElement("p");hint.style="margin-top:22px;color:var(--mute);font-size:14px";hint.textContent="На следующей странице вы получите номер заказа и сможете прикрепить чек.";$("#buy").after(hint)
-}
 update();
-if(!pages&&query.has("plan")){
+if(query.has("plan")){
  if(promo())quote()
  requestAnimationFrame(()=>$("#config").scrollIntoView({block:"start",behavior:"instant"}))
 }
@@ -320,7 +310,7 @@ const lessons=[
 ['привет|добрый день|здравствуйте|здравствуй|приветик|кто ты|что умеешь','Привет! Я помощник ALT VPN. Спросите про тариф, настройку, оплату или продление.'],
 ['сколько стоит подписка|цены|стоимость впн|сколько стоит впн|тарифы|цена на месяц|на год|какой тариф выгоднее|сколько стоит 3 месяца|прайс|какой тариф выбрать|годовая подписка|сколько платить','1 месяц — 150 ₽, 3 месяца — 400 ₽, 6 месяцев — 700 ₽, год — 1 200 ₽. За год выходит 100 ₽ в месяц. Бессрочный тариф — 9 500 ₽.'],
 ['как подключиться|как установить vpn|как подключить впн|настройка приложения|инструкция|куда вставить ключ|как импортировать ссылку|айфон|андроид|телефон|компьютер|iphone|android|windows|приложение|куда добавить подписку','После выдачи скопируйте ссылку в разделе «Моя подписка». В приложении с поддержкой VLESS выберите добавление подписки из буфера обмена, обновите список серверов и нажмите «Подключить». Если нужна помощь с конкретным приложением, напишите его название оператору.'],
-['как купить|оформление|как оформить заказ|как получить подписку|купить впн|подключить подписку','Перейдите в «Тарифы», выберите срок и укажите Telegram. Нажмите «Продолжить», заполните контакты и оформите заказ. Сохраните номер заказа.'],
+['как купить|оформление|как оформить заказ|как получить подписку|купить впн|подключить подписку','Перейдите в «Тарифы», выберите срок и укажите Telegram. Заполните контакты и нажмите «Оформить». Сохраните номер заказа.'],
 ['как оплатить|оплата|номер заказа|куда переводить деньги|перевод|реквизиты|сообщение получателю|оплатить картой|сбп','Оформите заказ. Переведите точную сумму по реквизитам на экране, указав номер заказа в сообщении получателю. Затем прикрепите чек прямо на странице. Не переводите деньги по реквизитам из чата.'],
 ['как прикрепить чек|загрузить чек|не могу отправить чек|чек не загружается|формат файла|куда отправлять чек|загрузка квитанции|чек','На странице оплаты выберите файл PDF, JPG или PNG до 5 МБ и нажмите «Отправить чек». Дождитесь сообщения о приёме. Если возникла ошибка, повторите загрузку, не переводя деньги снова.'],
 ['где ключ|где мой ключ|где подписка|когда придет ключ|оплатил нет ключа|статус заказа|уже оплатил|деньги списались|чек отправил|где ссылка|сколько ждать|потерял ключ|закрыл вкладку|не получил подписку|не пришел ключ|как получить ключ|нет доступа после оплаты','Проверьте «Моя подписка» на странице заказа. После подтверждения оплаты новая ссылка доступна там 24 часа. При продлении сохраняется прежний ключ. Я не вижу заказы. Если закрыли вкладку или долго ждёте, отправьте номер заказа оператору. Повторно платить не нужно.'],
